@@ -76,8 +76,14 @@ filepath_gt: "/tmp/ov_groundtruth.txt"
 # ==================================================================
 
 # our front-end feature tracking parameters
-# we have a KLT and descriptor based (KLT is better implemented...)
-use_klt: true # if true we will use KLT, otherwise use a ORB descriptor + robust matching
+# Tracker selection:
+#   use_klt: true              → KLT optical flow (baseline)
+#   use_klt: false, use_superpoint: false → ORB descriptor matching
+#   use_klt: false, use_superpoint: true  → SuperPoint + BruteForce-L2 (innovation 1)
+use_klt: true # if true we will use KLT, otherwise use descriptor-based matching
+use_superpoint: false # if true (and use_klt=false), use SuperPoint deep-learning front-end
+superpoint_model_path: "/root/proj/SuperPointPretrainedNetwork/superpoint_v1.pth"
+superpoint_threshold: 0.015 # SuperPoint keypoint score threshold (lower=more points)
 num_pts: 200 # number of points (per camera) we will extract and try to track
 fast_threshold: 20 # threshold for fast extraction (warning: lower threshs can be expensive)
 grid_x: 5 # extraction sub-grid count for horizontal direction (uniform tracking)

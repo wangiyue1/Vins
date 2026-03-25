@@ -1,5 +1,19 @@
 cmake_minimum_required(VERSION 3.3)
 
+# Find LibTorch (via PyTorch installation)
+set(TORCH_CMAKE_PATH "/root/miniconda3/lib/python3.8/site-packages/torch/share/cmake/Torch")
+find_package(Torch REQUIRED PATHS ${TORCH_CMAKE_PATH} NO_DEFAULT_PATH)
+message(STATUS "LibTorch found: ${TORCH_VERSION} | CXX flags: ${TORCH_CXX_FLAGS}")
+# Clear INTERFACE_COMPILE_OPTIONS to avoid propagating the old ABI flag to all consumers.
+if(TARGET torch)
+  set_property(TARGET torch PROPERTY INTERFACE_COMPILE_OPTIONS "")
+endif()
+foreach(_torch_dep torch_cpu c10)
+  if(TARGET ${_torch_dep})
+    set_property(TARGET ${_torch_dep} PROPERTY INTERFACE_COMPILE_OPTIONS "")
+  endif()
+endforeach()
+
 # Find ROS build system
 find_package(catkin QUIET COMPONENTS roscpp rosbag tf std_msgs geometry_msgs sensor_msgs nav_msgs visualization_msgs image_transport cv_bridge ov_core ov_init)
 
@@ -28,6 +42,7 @@ include_directories(
         ${Boost_INCLUDE_DIRS}
         ${CERES_INCLUDE_DIRS}
         ${catkin_INCLUDE_DIRS}
+        ${TORCH_INCLUDE_DIRS}
 )
 
 # Set link libraries used by all binaries
@@ -36,6 +51,7 @@ list(APPEND thirdparty_libraries
         ${OpenCV_LIBRARIES}
         ${CERES_LIBRARIES}
         ${catkin_LIBRARIES}
+        ${TORCH_LIBRARIES}
 )
 
 # If we are not building with ROS then we need to manually link to its headers

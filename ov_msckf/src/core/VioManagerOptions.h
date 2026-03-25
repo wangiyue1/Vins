@@ -399,6 +399,16 @@ struct VioManagerOptions {
   /// If we should use KLT tracking, or descriptor matcher
   bool use_klt = true;
 
+  /// If true, use SuperPoint deep-learning front-end instead of KLT or ORB descriptor.
+  /// Requires use_klt=false. Takes priority over TrackDescriptor when both are false.
+  bool use_superpoint = false;
+
+  /// Absolute path to the SuperPoint pretrained weights file (superpoint_v1.pth)
+  std::string superpoint_model_path = "/root/proj/SuperPointPretrainedNetwork/superpoint_v1.pth";
+
+  /// SuperPoint keypoint score threshold (lower = more points, higher = fewer but stronger)
+  double superpoint_threshold = 0.015;
+
   /// If should extract aruco tags and estimate them
   bool use_aruco = true;
 
@@ -454,6 +464,9 @@ struct VioManagerOptions {
     if (parser != nullptr) {
       parser->parse_config("use_stereo", use_stereo);
       parser->parse_config("use_klt", use_klt);
+      parser->parse_config("use_superpoint", use_superpoint, false);
+      parser->parse_config("superpoint_model_path", superpoint_model_path, false);
+      parser->parse_config("superpoint_threshold", superpoint_threshold, false);
       parser->parse_config("use_aruco", use_aruco);
       parser->parse_config("downsize_aruco", downsize_aruco);
       parser->parse_config("downsample_cameras", downsample_cameras);
@@ -486,6 +499,9 @@ struct VioManagerOptions {
     PRINT_DEBUG("FEATURE TRACKING PARAMETERS:\n");
     PRINT_DEBUG("  - use_stereo: %d\n", use_stereo);
     PRINT_DEBUG("  - use_klt: %d\n", use_klt);
+    PRINT_DEBUG("  - use_superpoint: %d\n", use_superpoint);
+    PRINT_DEBUG("  - superpoint_model_path: %s\n", superpoint_model_path.c_str());
+    PRINT_DEBUG("  - superpoint_threshold: %.4f\n", superpoint_threshold);
     PRINT_DEBUG("  - use_aruco: %d\n", use_aruco);
     PRINT_DEBUG("  - downsize aruco: %d\n", downsize_aruco);
     PRINT_DEBUG("  - downsize cameras: %d\n", downsample_cameras);

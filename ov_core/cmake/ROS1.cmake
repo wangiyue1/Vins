@@ -1,5 +1,22 @@
 cmake_minimum_required(VERSION 3.3)
 
+# Find LibTorch (via PyTorch installation)
+set(TORCH_CMAKE_PATH "/root/miniconda3/lib/python3.8/site-packages/torch/share/cmake/Torch")
+find_package(Torch REQUIRED PATHS ${TORCH_CMAKE_PATH} NO_DEFAULT_PATH)
+message(STATUS "LibTorch found: ${TORCH_VERSION} | CXX flags: ${TORCH_CXX_FLAGS}")
+# LibTorch's CMake target sets INTERFACE_COMPILE_OPTIONS="-D_GLIBCXX_USE_CXX11_ABI=0"
+# which would propagate the old ABI to every consumer (including test executables),
+# breaking linkage against system ROS/OpenCV (both built with new ABI).
+# Clear it here; we apply the flag per-file below only where torch headers are included.
+if(TARGET torch)
+  set_property(TARGET torch PROPERTY INTERFACE_COMPILE_OPTIONS "")
+endif()
+foreach(_torch_dep torch_cpu c10)
+  if(TARGET ${_torch_dep})
+    set_property(TARGET ${_torch_dep} PROPERTY INTERFACE_COMPILE_OPTIONS "")
+  endif()
+endforeach()
+
 # Find ROS build system
 find_package(catkin QUIET COMPONENTS roscpp rosbag sensor_msgs cv_bridge)
 
@@ -26,6 +43,7 @@ include_directories(
         ${EIGEN3_INCLUDE_DIR}
         ${Boost_INCLUDE_DIRS}
         ${catkin_INCLUDE_DIRS}
+        ${TORCH_INCLUDE_DIRS}
 )
 
 # Set link libraries used by all binaries
@@ -33,6 +51,7 @@ list(APPEND thirdparty_libraries
         ${Boost_LIBRARIES}
         ${OpenCV_LIBRARIES}
         ${catkin_LIBRARIES}
+        ${TORCH_LIBRARIES}
 )
 
 ##################################################
@@ -49,6 +68,8 @@ list(APPEND LIBRARY_SOURCES
         src/track/TrackDescriptor.cpp
         src/track/TrackKLT.cpp
         src/track/TrackSIM.cpp
+        src/track/SuperPoint.cc
+        src/track/TrackSuperPoint.cpp
         src/types/Landmark.cpp
         src/feat/Feature.cpp
         src/feat/FeatureDatabase.cpp
@@ -59,6 +80,15 @@ file(GLOB_RECURSE LIBRARY_HEADERS "src/*.h")
 add_library(ov_core_lib SHARED ${LIBRARY_SOURCES} ${LIBRARY_HEADERS})
 target_link_libraries(ov_core_lib ${thirdparty_libraries})
 target_include_directories(ov_core_lib PUBLIC src/)
+# Apply old-ABI flag ONLY to files that include LibTorch headers.
+# All other files use the default (new) ABI so they can link against system OpenCV.
+if(TORCH_CXX_FLAGS)
+  set_source_files_properties(
+    src/track/SuperPoint.cc
+    src/track/TrackSuperPoint.cpp
+    PROPERTIES COMPILE_FLAGS "${TORCH_CXX_FLAGS}"
+  )
+endif()
 install(TARGETS ov_core_lib
         ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
